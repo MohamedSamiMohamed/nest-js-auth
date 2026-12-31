@@ -1,8 +1,8 @@
 {
   "name": "nest-jwt",
   "version": "0.0.1",
-  "description": "",
-  "author": "",
+  "description": "JWT access and refresh tokens with NestJS, Prisma and PostgreSQL",
+  "author": "Mohamed Samy",
   "private": true,
   "license": "UNLICENSED",
   "scripts": {
@@ -29,6 +29,7 @@
     "@prisma/client": "^4.12.0",
     "argon2": "^0.30.3",
     "class-transformer": "^0.5.1",
+    "class-validator": "^0.14.0",
     "passport": "^0.6.0",
     "passport-jwt": "^4.0.1",
     "passport-local": "^1.0.0",
@@ -47,7 +48,6 @@
     "@types/supertest": "^2.0.11",
     "@typescript-eslint/eslint-plugin": "^5.0.0",
     "@typescript-eslint/parser": "^5.0.0",
-    "class-validator": "^0.14.0",
     "eslint": "^8.0.1",
     "eslint-config-prettier": "^8.3.0",
     "eslint-plugin-prettier": "^4.0.0",
