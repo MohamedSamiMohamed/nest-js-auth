@@ -1,12 +1,12 @@
-import { ForbiddenException, Injectable, UseGuards } from '@nestjs/common';
+import { ForbiddenException, Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AuthDto } from './dto/auth.dto';
 import * as argon from 'argon2';
 import { Tokens } from './types';
-import { JwtService } from '@nestjs/jwt/dist';
+import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
-import { AuthGuard } from '@nestjs/passport/dist';
 import { Prisma } from '@prisma/client';
+import { randomUUID } from 'crypto';
 
 @Injectable()
 export class AuthService {
@@ -14,28 +14,25 @@ export class AuthService {
     async signup(dto: AuthDto): Promise<Tokens>{
         const hash = await this.hashData(dto.password)
         try{
-        const newUser = await this.prisma.user.create({
-            data:{
-                email: dto.email,
-                password: hash
-            }
-        })
-        const tokens = await this.signToken(newUser.id,newUser.email)
-        await this.insertRefreshToken(newUser.id,tokens.refresh_token)
-        return tokens
-    }
-    catch(error)
-    {
-        if (error instanceof Prisma.PrismaClientKnownRequestError){
-        console.log("hello")
-            if(error.code === 'P2002'){
-                throw new ForbiddenException('email alreeady registered before')
-            }
+            const newUser = await this.prisma.user.create({
+                data:{
+                    email: dto.email,
+                    password: hash,
+                    firstName: dto.firstName,
+                    lastName: dto.lastName
+                }
+            })
+            const tokens = await this.signToken(newUser.id,newUser.email)
+            await this.insertRefreshToken(newUser.id,tokens.refresh_token)
+            return tokens
         }
-        else {
+        catch(error){
+            // P2002: unique constraint failed, so the email is already taken
+            if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002'){
+                throw new ForbiddenException('Email is already registered')
+            }
             throw error
         }
-    }
     }
 
     async login(dto: AuthDto): Promise<Tokens>{
@@ -45,10 +42,10 @@ export class AuthService {
             }
         })
 
-        if(!user) throw new ForbiddenException("Credentials incorrect")
+        if(!user) throw new ForbiddenException('Credentials incorrect')
         const pwMatches = await argon.verify(user.password,dto.password)
         
-        if(!pwMatches) throw new ForbiddenException('credentials incorrect')
+        if(!pwMatches) throw new ForbiddenException('Credentials incorrect')
 
         const tokens = await this.signToken(user.id,user.email)
         await this.insertRefreshToken(user.id,tokens.refresh_token)
@@ -66,7 +63,7 @@ export class AuthService {
         
         const refreshTokenMatches = await argon.verify(user.refreshToken,refreshToken)
         if(!refreshTokenMatches)
-            throw new ForbiddenException('credentials incorrect')
+            throw new ForbiddenException('Credentials incorrect')
 
         const tokens  = await this.signToken(userId,user.email)
         await this.insertRefreshToken(userId,tokens.refresh_token)
@@ -107,7 +104,7 @@ export class AuthService {
         return await argon.hash(data)
     }
 
-    async signToken(userID:Number, email:String): Promise<Tokens> {
+    async signToken(userID:number, email:string): Promise<Tokens> {
         const payload = {
             sub: userID,
             email
@@ -120,8 +117,10 @@ export class AuthService {
             })
             ,
             this.jwtService.signAsync(payload,{
-                expiresIn: 60*60*24*7,
-                secret: this.config.get("REFRESH_TOKEN_SECRET")
+                expiresIn: '7d',
+                secret: this.config.get("REFRESH_TOKEN_SECRET"),
+                // a unique id, so two tokens made in the same second are never equal
+                jwtid: randomUUID()
             })
         ])
         
